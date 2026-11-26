@@ -16,7 +16,6 @@ import numpy as np
 import torch
 
 from .actions import Action, eps_q_action, solve_action
-from .baselines import restricted_rule
 from .checkpoint import atomic_save, capture_rng, read_checkpoint, restore_rng, sha, source_manifest, write_json
 from .collector import collect_episode
 from .data import load_frozen_split
@@ -150,13 +149,6 @@ def evaluate(actor,split,mode,max_tasks=1000):
     actor.eval()
     env=split.make_env()
     def policy(obs):
-        if mode=='spt_best_fit':
-            pairs=tuple(restricted_rule(env,mode,obs.candidates))
-            columns=torch.full((obs.n_machines,),obs.n_tasks,dtype=torch.long)
-            positions={j:k for k,j in enumerate(obs.candidates)}
-            for j,i in pairs:
-                columns[i]=positions[j]
-            return Action(columns,pairs,0.,0.)
         if mode=='phase1':
             return solve_action(obs,actor.pretraining_scores(obs))
         if mode=='phase2':
@@ -298,8 +290,6 @@ class Experiment:
             return
         self._prepare_output()
         self.evaluations['initial_phase1']={s:evaluate(self.actor,sp,'phase1',self.config.max_tasks)
-            for s,sp in self.evaluation_splits()}
-        self.evaluations['spt_best_fit']={s:evaluate(self.actor,sp,'spt_best_fit',self.config.max_tasks)
             for s,sp in self.evaluation_splits()}
         self.save()
 
