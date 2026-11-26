@@ -1,0 +1,8 @@
+{
+  "episodes": 12,
+  "updates_per_episode": 128,
+  "batch_size": 4,
+  "replay_capacity": 512,
+  "epsilon_start": 0.5,
+  "epsilon_end": 0.1
+}
