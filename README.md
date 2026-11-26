@@ -1,6 +1,6 @@
 # MA2SA
 
-**Article:** Zijian Zhao, Sen Li*, " Beyond Multi‑Agent Reinforcement Learning: Scalable Centralized Control for Large-Scale Dynamic Trip-Vehicle Assignment" 
+**Article:** Zijian Zhao, Sen Li*, " Beyond Multi‑Agent Reinforcement Learning: Scalable Centralized Control for Large-Scale Dynamic Trip-Vehicle Assignment", under review
 
 ## 1. Workflow
 
