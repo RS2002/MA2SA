@@ -15,7 +15,7 @@ import time
 import numpy as np
 import torch
 
-from .actions import Action, eps_q_action, solve_action
+from .actions import eps_q_action, solve_action
 from .checkpoint import atomic_save, capture_rng, read_checkpoint, restore_rng, sha, source_manifest, write_json
 from .collector import collect_episode
 from .data import load_frozen_split
