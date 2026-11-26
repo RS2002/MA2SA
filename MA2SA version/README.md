@@ -2,8 +2,10 @@
 
 This directory contains the latest centralized fine-tuning implementation for
 the three tasks in `Triple-BERT version`. The pretraining code and task
-preprocessing layout are retained. The fine-tuning stage uses Gaussian
-perturb-and-MAP Method A with row-level assignment entropy enabled by default.
+preprocessing layout are retained. The ride-sharing and ambulance fine-tuning
+stages use Gaussian perturb-and-MAP Method A with row-level assignment entropy
+enabled by default. The Cloud runner uses its task-specific Gaussian score
+estimator and has no separate V-value head.
 
 The optional state-value baseline is disabled by default. For the ride-sharing
 and ambulance scripts, add `--train_v` only when that ablation is required.

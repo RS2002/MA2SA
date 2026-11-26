@@ -27,5 +27,7 @@ python -m code.finetune --data-dir data/processed \
 
 The Cloud implementation uses the Gaussian score estimator with fixed noise
 standard deviation `0.05`, twin critics, feasible matching, and no state-value
-head. Training and evaluation are kept separate in the runner. Use separate
-output directories for different seeds.
+head. The Cloud source did not contain the ride/ambulance row-entropy term, so
+it is kept as the task-specific implementation instead of being silently
+introduced here. Training and evaluation are kept separate in the runner. Use
+separate output directories for different seeds.
