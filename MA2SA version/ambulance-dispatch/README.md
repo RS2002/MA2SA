@@ -1,20 +1,32 @@
-# Ambulance dispatch
+# Ambulance Dispatch
 
-The original MA2SA pretraining implementation is in `pretrain/`. The latest
-centralized Method A fine-tuning implementation is in `finetune/`. The data
-preparation scripts in `data/` use the public New York EMS incident records,
-hospital directory, regional EMS locations, and ZIP-code coordinates. Their
-source links and expected filenames are described in the scripts and in the
-original task documentation.
+## 1. Data Source (New York City )
 
-```bash
-cd finetune
-python run_method_a.py
+1. Hospital Location: [Directory of 220 Hospitals](https://profiles.health.ny.gov/directory/hospitals)
+2. EMS Location: [Regional EMS Agencies - The Regional Emergency Medical Services Council of New York City, Inc.](https://nycremsco.org/regional-ems-agencies/)
+3. Incident Dispatch: [EMS Incident Dispatch Data | NYC Open Data](https://data.cityofnewyork.us/Public-Safety/EMS-Incident-Dispatch-Data/76xm-jjuj/about_data)
+4. Zip Codes: [US Zip Codes Database | Simplemaps.com](https://simplemaps.com/data/us-zips)
+
+~~The processed data can be found in the `./data` directory.~~
+
+Considering the copyright, we have removed the processed data. However, the data processing code is available in the `./data` directory. Please download the dataset from the link provided above and use our code to process it.
+
+## 2. How to Run
+
+### 2.1 Pre-train
+
+Execute the following command in the `./pretrain` directory:
+
+```shell
+python train.py
 ```
 
-The defaults read `pretrain.pth`, `ViT_pretrain.pth`, and the four files under
-`../data/`, matching the earlier layout. Evaluation loads a complete Method A
-checkpoint with `python evaluate_method_a.py --model_path runs/method_a_no_null_entropy/best.pth`.
-The default `--entropy_rate` is `0.05`, and `V(s)` is disabled unless
-`--train_v` is supplied. The pretraining command remains `python train.py` in
-`pretrain/`.
+If you want to simulate a pandemic scenario, please add the `--compression` parameter.
+
+### 2.2 Fine-tune
+
+Execute the following command in the `./finetune` directory:
+
+```shell
+python train.py --pretrain_model_path <path_to_trained_model_from_pretraining>
+```

@@ -1,33 +1,32 @@
-# Cloud scheduling
+# Cloud Job Assignment
 
-This task keeps the existing `code/` and `configs/` layout. Download the
-Alibaba cluster-trace files and the frozen split manifest from the project
-sources, then place them under `data/processed/` and `data/split_manifest.json`.
-The release does not contain those data or any checkpoint. The loader verifies
-the pinned SHA256 values before opening the replay.
+## 1. Download data
 
-Phase 1 pretraining:
+Download these two inputs yourself from Alibaba's official sources:
+
+- [Preprocessed 100K-job CSV](https://raw.githubusercontent.com/alibaba/clusterdata/3858992ca41bf92082e6d6522ddf0bebd14e838b/cluster-trace-gpu-v2020/simulator/traces/pai/pai_job_no_estimate_100K.csv).
+- [Machine specifications](https://aliopentrace.oss-cn-beijing.aliyuncs.com/v2020GPUTraces/pai_machine_spec.tar.gz); extract `pai_machine_spec.csv` from the archive.
+- [Dataset description and terms](https://github.com/alibaba/clusterdata/tree/master/cluster-trace-gpu-v2020).
+
+Place the two CSV files under `data/raw/`.
+
+## 2. Pre-train
 
 ```bash
-cd cloud
-python -m code.pretrain --data-dir data/processed \
-  --split-manifest data/split_manifest.json \
-  --config configs/pretrain.json --output runs/pretrain --seed 0
+python -m code.pretrain \
+  --data-dir data/processed \
+  --config configs/pretrain.json \
+  --output runs/pretrain \
+  --seed 0
 ```
 
-Centralized Method A fine-tuning:
+## 3. Fine-tune
 
 ```bash
-python -m code.finetune --data-dir data/processed \
-  --split-manifest data/split_manifest.json \
+python -m code.finetune \
+  --data-dir data/processed \
   --config configs/finetune.json \
-  --pretrain-checkpoint runs/pretrain/phase1.pt \
-  --output runs/finetune --seed 0
+  --checkpoint runs/pretrain/seed0/checkpoint_ep064.pt \
+  --output runs/finetune \
+  --seed 0
 ```
-
-The Cloud implementation uses the Gaussian score estimator with fixed noise
-standard deviation `0.05`, twin critics, feasible matching, and no state-value
-head. The Cloud source did not contain the ride/ambulance row-entropy term, so
-it is kept as the task-specific implementation instead of being silently
-introduced here. Training and evaluation are kept separate in the runner. Use
-separate output directories for different seeds.
