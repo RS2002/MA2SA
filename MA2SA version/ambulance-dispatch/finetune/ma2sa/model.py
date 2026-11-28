@@ -43,7 +43,7 @@ class LSTM(nn.Module):
         x,_ = self.lstm(x)
         x = torch.concat([torch.zeros(x.shape[0],1,x.shape[2]).to(x.device),x],dim=1)
         if valid_index is not None:
-            x = x[torch.arange(x.size(0)),valid_index]
+            x = x[torch.arange(x.size(0), device=x.device),valid_index]
         else:
             x = x[:, -1, :]
         x = self.fc(x)
@@ -63,7 +63,7 @@ class BiLSTM(nn.Module):
         x1,_ = self.lstm1(x)
         x1 = torch.concat([torch.zeros(x1.shape[0],1,x1.shape[2]).to(x1.device),x1],dim=1)
         if valid_index is not None:
-            x1 = x1[torch.arange(x1.size(0)),valid_index]
+            x1 = x1[torch.arange(x1.size(0), device=x1.device),valid_index]
             x2 = x.clone()
             for i in range(x2.shape[0]):
                 end_index = valid_index[i].item()
@@ -74,7 +74,7 @@ class BiLSTM(nn.Module):
         x2, _ = self.lstm2(x2)
         x2 = torch.concat([torch.zeros(x2.shape[0],1,x2.shape[2]).to(x2.device),x2],dim=1)
         if valid_index is not None:
-            x2 = x2[torch.arange(x2.size(0)),valid_index]
+            x2 = x2[torch.arange(x2.size(0), device=x2.device),valid_index]
         else:
             x2 = x2[:, -1, :]
         x = torch.cat((x1, x2), dim=-1)
@@ -218,6 +218,11 @@ class ViT(nn.Module):
         self.vit = BertModel(bertconfig)
         self.mlp = MLP([input_dim,hidden_dim,hidden_dim],arl=True)
 
+        # Match the pretraining ViT checkpoint structure. These embeddings are
+        # unused because all spatial rows are supplied as inputs_embeds.
+        del self.vit.embeddings.word_embeddings
+        del self.vit.embeddings.position_embeddings
+
         self.recoverer = MLP([hidden_dim,hidden_dim,input_dim])
         self.predictor = MLP([hidden_dim,hidden_dim,input_dim])
 
@@ -255,16 +260,26 @@ class AC_BERT(nn.Module):
         self.cls = nn.Parameter(torch.randn([2,hidden_dim]),requires_grad=True)
         self.eos = nn.Parameter(torch.randn([1,hidden_dim]),requires_grad=True)
 
+        # All task tokens are supplied through inputs_embeds. Match the
+        # pretraining checkpoint structure and the ride-sharing actor/critic
+        # configuration by removing unused vocabulary and position tables.
+        del self.bert_actor.embeddings.word_embeddings
+        del self.bert_actor.embeddings.position_embeddings
+        del self.bert_critic1.embeddings.word_embeddings
+        del self.bert_critic1.embeddings.position_embeddings
+        del self.bert_critic2.embeddings.word_embeddings
+        del self.bert_critic2.embeddings.position_embeddings
+
 
     def pretrain(self, order, x_state, x_order, order_num=None):
         return self.assignment_net(order, x_state, x_order, order_num)
 
     def encode(self, img, order, x_state, x_order, order_num=None):
-        # img_emb = self.ViT.encode(img.unsqueeze(0))
+        img = img.float()
+        img_emb = self.ViT.encode(img.unsqueeze(0))
 
         worker, order = self.assignment_net.encode(order, x_state, x_order, order_num)
-        # x = torch.concat([worker, order, self.cls, img_emb.squeeze(0)], dim=0).unsqueeze(0)
-        x = torch.concat([worker, order, self.cls], dim=0).unsqueeze(0)
+        x = torch.concat([worker, order, self.cls, img_emb.squeeze(0)], dim=0).unsqueeze(0)
 
         # x = x.detach()
 
@@ -274,7 +289,7 @@ class AC_BERT(nn.Module):
 
         x_emb = x_emb + x
 
-        # x_emb = x_emb[:,:-img_emb.shape[1],:]
+        x_emb = x_emb[:, :-img_emb.shape[1], :]
 
         return x_emb
 

@@ -1,1 +1,1 @@
-from ma2sa_method_a.osrm import *
+from ma2sa.osrm import *

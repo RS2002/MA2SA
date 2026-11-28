@@ -1,1 +1,1 @@
-from ma2sa_method_a.Platform import *
+from ma2sa.Platform import *

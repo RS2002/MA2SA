@@ -61,7 +61,7 @@ class RunConfig:
         if self.actor_estimator not in ('truncated', 'gaussian_score'):
             raise ValueError('actor_estimator must be truncated or gaussian_score')
         if self.actor_estimator == 'gaussian_score' and self.exploration_std_end != self.exploration_std:
-            raise ValueError('Method A uses one fixed sigma throughout the run')
+            raise ValueError('The Gaussian score estimator requires a fixed noise standard deviation')
         if not math.isfinite(self.max_wall_seconds) or self.max_wall_seconds<=0:
             raise ValueError('positive wall budget required')
 

@@ -1,4 +1,4 @@
-"""Run one Method A centralized fine-tuning job with the project defaults.
+"""Run centralized fine-tuning with the default MA2SA Cloud checkpoint.
 
 The paths below are the same Cloud data and parent-checkpoint paths used by
 the earlier training scripts.  Run this file without arguments.
@@ -13,10 +13,9 @@ CLOUD_ROOT = Path(__file__).resolve().parents[1] / "data"
 DATA_DIR = CLOUD_ROOT / "processed"
 SPLIT_MANIFEST = CLOUD_ROOT / "split_manifest.json"
 PHASE1_CHECKPOINT = CLOUD_ROOT / "phase1.pt"
-OUTPUT_DIR = Path(__file__).resolve().parents[1] / "runs" / "method_a_seed0"
+OUTPUT_DIR = Path(__file__).resolve().parents[1] / "runs" / "finetune_seed0"
 
-# Locked Method A defaults.  These are the values passed to the underlying
-# runner, rather than implicit values that can drift with a package revision.
+# Explicit Gaussian policy training settings for the retained Phase 1 run.
 SEED = 0
 PHASE1_EPISODES = 12
 PHASE2_EPISODES = 6
@@ -24,6 +23,7 @@ PHASE1_UPDATES_PER_EPISODE = 128
 PHASE2_UPDATES_PER_EPISODE = 64
 BATCH_SIZE = 4
 REPLAY_CAPACITY = 512
+BERT_INIT = "identity"
 SIGMA = 0.05
 ACTOR_LR = 1e-5
 CRITIC_LR = 1e-4
@@ -48,9 +48,8 @@ def main():
     if missing:
         joined = "\n  ".join(missing)
         raise SystemExit(
-            "Missing Method A inputs at the project-default paths. Check the "
-            "existing Cloud checkout or edit the constants at the top of "
-            "run_method_a.py:\n  " + joined
+            "Missing frozen Cloud data or Phase 1 checkpoint at the default paths. "
+            f"Edit the path constants in {Path(__file__).name}:\n  " + joined
         )
 
     # Make ``ma2sa_cloud`` importable regardless of the caller's working
@@ -59,7 +58,7 @@ def main():
     from ma2sa_cloud.run import main as runner_main
 
     sys.argv = [
-        str(PACKAGE_ROOT / "run_method_a.py"),
+        __file__,
         "--out", str(OUTPUT_DIR),
         "--fork-phase1", str(PHASE1_CHECKPOINT),
         "--seed", str(SEED),
@@ -71,6 +70,7 @@ def main():
         "--replay-capacity", str(REPLAY_CAPACITY),
         "--data-dir", str(DATA_DIR),
         "--split-manifest", str(SPLIT_MANIFEST),
+        "--bert-init", BERT_INIT,
         "--exploration-std", str(SIGMA),
         "--exploration-std-end", str(SIGMA),
         "--actor-estimator", "gaussian_score",

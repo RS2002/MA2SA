@@ -1,4 +1,4 @@
-"""Gaussian perturb-and-MAP for the ride dispatcher."""
+"""Gaussian perturb-and-MAP for ambulance dispatch."""
 
 import math
 

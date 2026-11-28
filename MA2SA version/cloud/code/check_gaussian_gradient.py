@@ -1,4 +1,4 @@
-"""Exact one-server/one-task Gaussian Method A gradient check."""
+"""Check the Gaussian matching policy gradient for one server and one task."""
 from __future__ import annotations
 import json, math
 from pathlib import Path
@@ -24,7 +24,7 @@ def main():
       estimate=estimate,exact_gradient=exact,standard_error=standard_error,
       five_se_sigma=5*standard_error,
       note='Both real and null scores receive independent N(0,sigma^2) noise, so the closed form contains sqrt(2).')
-    out=Path(__file__).resolve().parent/'method_a_gradcheck.json'
+    out=Path(__file__).resolve().parent/'gaussian_gradient_check.json'
     out.write_text(json.dumps(result,indent=2)+'\n')
     print(json.dumps(result,indent=2))
     if result['status']!='PASS': raise SystemExit(1)

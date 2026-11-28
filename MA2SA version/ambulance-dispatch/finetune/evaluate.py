@@ -1,10 +1,10 @@
-"""Evaluate a trained ambulance Method A checkpoint and append a text log."""
+"""Evaluate a trained MA2SA ambulance checkpoint and append a text log."""
 
 import argparse
 import random
 from pathlib import Path
 
-from run_method_a import add_dispatch_args, log_result, run_episode, validate_dispatch_args
+from train import add_dispatch_args, log_result, run_episode, validate_dispatch_args
 
 
 def main():
@@ -18,7 +18,7 @@ def main():
     parser.add_argument("--stochastic", action="store_true", help="Evaluate with Gaussian noise")
     args = parser.parse_args()
     if args.model_path is None and args.pretrain_model_path is None:
-        args.model_path = Path("runs/method_a_no_null_entropy/latest.pth")
+        args.model_path = Path("runs/finetune/latest.pth")
         if not args.model_path.is_file():
             args.model_path = Path("latest.pth")
     validate_dispatch_args(args)
@@ -26,9 +26,9 @@ def main():
     import numpy as np
     import torch
 
-    from ma2sa_method_a.Order_Env import Demand
-    from ma2sa_method_a.Platform import Platform, reward_func_generator
-    from ma2sa_method_a.Worker import Buffer, Worker
+    from ma2sa.Order_Env import Demand
+    from ma2sa.Platform import Platform, reward_func_generator
+    from ma2sa.Worker import Buffer, Worker
 
     random.seed(args.seed)
     np.random.seed(args.seed)

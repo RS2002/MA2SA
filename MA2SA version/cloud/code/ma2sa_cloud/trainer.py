@@ -53,7 +53,7 @@ class CentralConfig:
         if self.actor_estimator not in ('truncated', 'gaussian_score'):
             raise ValueError('actor_estimator must be truncated or gaussian_score')
         if self.actor_estimator == 'gaussian_score' and self.target_noise_clip != 0:
-            raise ValueError('Method A requires un-clipped Gaussian target noise')
+            raise ValueError('The Gaussian score estimator requires unclipped target noise')
 
 
 @torch.no_grad()

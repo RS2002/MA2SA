@@ -7,7 +7,7 @@ from joblib import Parallel, delayed
 from scipy.spatial import KDTree
 from transformers import BertConfig
 
-from .method_a import sample_matching
+from .matching import sample_matching
 from .model import AC_BERT
 
 
@@ -505,7 +505,12 @@ class Worker():
         return total
 
     @torch.enable_grad()
-    def train_actor(self, batch_size, antithetic=True):
+    def train_actor(self, batch_size, antithetic=True, *, n_noise_pairs=None):
+        # Keep the original keyword usable with existing training scripts.
+        if n_noise_pairs is None:
+            n_noise_pairs = int(antithetic)
+        if n_noise_pairs < 0:
+            raise ValueError("n_noise_pairs must be nonnegative")
         states, self.actor_states = self.actor_states, []
         if not states:
             return None
@@ -523,45 +528,42 @@ class Worker():
                 step, state = states[index]
                 embedding, available = self._encode(self.AC_training, *state)
                 utilities = self.AC_training.matching_utilities(embedding, self.num)
-                sampled_noise = (
-                    torch.randn_like(utilities) if antithetic and self.sigma else None
-                )
-                assignment, score = sample_matching(
-                    utilities, available, self.sigma, noise=sampled_noise
-                )
-                if score is None:
-                    continue
-                row_entropy = self._assigned_row_entropy(utilities, assignment)
-                with torch.no_grad():
-                    q, _ = self.AC_training.criticize(embedding, self._action_tensor(assignment))
-                advantage = q.detach()
-                value_loss = 0.0
+                value = None
                 if self.baseline is not None:
                     feature = embedding[0, :self.num].detach().mean(dim=0)
                     value = self.baseline(feature)
-                    advantage = advantage - value.detach()
-                    value_loss = (value - q.detach()).square()
-                losses = [(-advantage * score * self.gamma ** step + value_loss - self.entropy_rate * row_entropy).mean()]
-                if antithetic and sampled_noise is not None:
-                    anti_assignment, anti_score = sample_matching(
-                        utilities, available, self.sigma, noise=-sampled_noise
-                    )
-                    anti_row_entropy = self._assigned_row_entropy(
-                        utilities, anti_assignment
-                    )
-                    with torch.no_grad():
-                        anti_q, _ = self.AC_training.criticize(
-                            embedding, self._action_tensor(anti_assignment)
+
+                losses = []
+                for _ in range(max(1, n_noise_pairs)):
+                    if n_noise_pairs and self.sigma:
+                        noise = torch.randn_like(utilities)
+                        draws = (noise, -noise)
+                    else:
+                        draws = (None,)
+                    for noise in draws:
+                        assignment, score = sample_matching(
+                            utilities, available, self.sigma, noise=noise
                         )
-                    anti_advantage = anti_q.detach()
-                    anti_value_loss = 0.0
-                    if self.baseline is not None:
-                        anti_value = self.baseline(feature)
-                        anti_advantage = anti_advantage - anti_value.detach()
-                        anti_value_loss = (anti_value - anti_q.detach()).square()
-                    losses.append(
-                        (-anti_advantage * anti_score * self.gamma ** step + anti_value_loss - self.entropy_rate * anti_row_entropy).mean()
-                    )
+                        if score is None:
+                            break
+                        with torch.no_grad():
+                            q, _ = self.AC_training.criticize(
+                                embedding, self._action_tensor(assignment)
+                            )
+                        advantage = q.detach()
+                        value_loss = 0.0
+                        if value is not None:
+                            advantage = advantage - value.detach()
+                            value_loss = (value - q.detach()).square()
+                        actor_loss = -advantage * score * self.gamma ** step
+                        row_entropy = self._assigned_row_entropy(utilities, assignment)
+                        losses.append(
+                            (actor_loss + value_loss - self.entropy_rate * row_entropy).mean()
+                        )
+                    if not losses:
+                        break
+                if not losses:
+                    continue
                 loss = torch.stack(losses).mean() / len(indices)
                 # Backpropagate per state to avoid retaining a batch of BERT graphs.
                 loss.backward()

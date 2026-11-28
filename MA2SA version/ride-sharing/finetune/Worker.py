@@ -1,1 +1,1 @@
-from ma2sa_method_a.Worker import *
+from ma2sa.Worker import *

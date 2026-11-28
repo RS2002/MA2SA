@@ -1,9 +1,4 @@
-"""Evaluate a saved Version-A Ride checkpoint without updating parameters.
-
-The new Worker.observe method already performs the masked maximum-cardinality
-matching. It returns ``(assignment, order_state)`` rather than a Q matrix, so
-the legacy ``assign(q_value)`` call must not be used here.
-"""
+"""Evaluate a saved MA2SA ride-dispatch checkpoint."""
 
 from __future__ import annotations
 
@@ -19,7 +14,7 @@ import tqdm
 
 def get_args():
     parser = argparse.ArgumentParser(
-        description="Evaluate a saved Version-A Ride checkpoint."
+        description="Evaluate a saved MA2SA ride-dispatch checkpoint."
     )
     parser.add_argument("--day", type=int, default=17)
     parser.add_argument("--hour", type=int, nargs="+", default=[14, 17, 20, 21, 22])
@@ -38,9 +33,7 @@ def get_args():
     parser.add_argument("--compression", action="store_true", default=False)
     parser.add_argument("--njobs", type=int, default=12)
 
-    # Version A normally evaluates a complete fine-tuned state_dict through
-    # model_path.  pretrain_model_path is retained for a pretraining-only
-    # comparison when its sibling ViT_<checkpoint-name> also exists.
+    # A pretraining checkpoint also needs its sibling ViT_<checkpoint-name>.
     parser.add_argument("--model_path", type=Path, default=None)
     parser.add_argument("--pretrain_model_path", type=Path, default=None)
     parser.add_argument("--zone_dic_path", type=Path, default=Path("../data/Manhattan_dic.pkl"))
@@ -161,12 +154,14 @@ def evaluate_hour(worker, platform, demand, args, reward_func, hour):
 def main():
     args = get_args()
     if args.model_path is None and args.pretrain_model_path is None:
-        args.model_path = Path("./best.pth")
+        args.model_path = Path("runs/finetune/best.pth")
+        if not args.model_path.is_file() and Path("best.pth").is_file():
+            args.model_path = Path("best.pth")
     if args.model_path is not None and args.pretrain_model_path is not None:
         raise SystemExit("Pass either --model_path or --pretrain_model_path, not both")
-    if args.model_path is not None and not args.model_path.exists() and args.pretrain_model_path is None:
+    if args.model_path is not None and not args.model_path.is_file():
         raise SystemExit(
-            f"Version-A checkpoint not found: {args.model_path}. "
+            f"Fine-tuned checkpoint not found: {args.model_path}. "
             "Pass --model_path to latest.pth or best.pth, or provide "
             "--pretrain_model_path for a pretraining-only checkpoint."
         )
@@ -191,9 +186,9 @@ def main():
     )
 
     # Delayed imports keep --help usable without the project dependencies.
-    from ma2sa_method_a.Order_Env import Demand
-    from ma2sa_method_a.Platform import Platform, reward_func_generator
-    from ma2sa_method_a.Worker import Buffer, Worker
+    from ma2sa.Order_Env import Demand
+    from ma2sa.Platform import Platform, reward_func_generator
+    from ma2sa.Worker import Buffer, Worker
 
     with args.zone_dic_path.open("rb") as stream:
         zone_table = pickle.load(stream)["zone_num"]

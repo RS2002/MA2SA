@@ -200,10 +200,10 @@ def norm(order_state, worker_state, history_order_state, lat_min = 40.50817, lat
     worker_state[:,0] = (worker_state[:,0] - lat_min) / lat_range
     worker_state[:,1] = (worker_state[:,1] - lon_min) / lon_range
     worker_state[:, 6] = (worker_state[:, 6] - lat_min) / lat_range
-    worker_state[:, 7] = (worker_state[:, 7] - lat_min) / lat_range
+    worker_state[:, 7] = (worker_state[:, 7] - lon_min) / lon_range
 
     history_order_state[:,:,0] = (history_order_state[:,:,0] - lat_min) / lat_range * (history_order_state[:,:,0] != 0)
-    history_order_state[:,:,1] = (history_order_state[:,:,1] - lon_range) / lon_range * (history_order_state[:,:,1] != 0)
+    history_order_state[:,:,1] = (history_order_state[:,:,1] - lon_min) / lon_range * (history_order_state[:,:,1] != 0)
 
     # 2. time
     worker_state[:, 3] = worker_state[:, 3] / simulation_time
@@ -614,32 +614,13 @@ def single_update(observe_space, current_orders, current_orders_num, current_tra
         if observe_space[3] > step:
             observe_space[3] -= step
             step = 0
-
-            if current_orders_num == 0 and not go_back:
-                step = 60
-                for i in range(len(current_travel_time)):
-                    if step >= current_travel_time[i]:
-                        step -= current_travel_time[i]
-                    else:
-                        current_travel_time[i] -= step
-                        current_travel_time = current_travel_time[i:]
-                        current_travel_route = current_travel_route[i:]
-                        observe_space[0], observe_space[1] = current_travel_route[0][1], current_travel_route[0][0]  # lat, lon
-                        break
-                    if i == len(current_travel_time) - 1:  # finish all orders
-                        observe_space[0], observe_space[1] = current_travel_route[-1][1], current_travel_route[-1][0]  # lat, lon
-                        current_travel_time = []
-                        current_travel_route = []
-
-
         else:  # finish picking up
             step -= observe_space[3]
             observe_space[3] = 0
             if observe_space[2] != 0:  # have available seat
                 observe_space[4] = 0 # update state to available
-                observe_space[0], observe_space[1] = observe_space[6], observe_space[7]
 
-    if step > 0 and current_orders_num != 0:
+    if step > 0 and (current_orders_num != 0 or len(current_travel_time) != 0):
         step_minute = step
         step = step * 60
         for i in range(len(current_travel_time)):
@@ -655,6 +636,9 @@ def single_update(observe_space, current_orders, current_orders_num, current_tra
                 observe_space[0], observe_space[1] = current_travel_route[-1][1], current_travel_route[-1][0]  # lat, lon
                 current_travel_time = []
                 current_travel_route = []
+                if current_orders_num == 0:
+                    observe_space[0], observe_space[1] = observe_space[6], observe_space[7]
+                    observe_space[4] = 0
         current_orders[:current_orders_num, 2] -= step_minute  # update remaining time
 
         # delete finished orders
@@ -665,11 +649,22 @@ def single_update(observe_space, current_orders, current_orders_num, current_tra
             current_orders_num -= drop_num
             observe_space[2] += drop_num
 
-            if not go_back:
-                observe_space[4] = 0
-            # go back
-            current_travel_route, current_travel_time, back_time, _ = TSP_route((observe_space[0], observe_space[1]), [(observe_space[6], observe_space[7])])
-            observe_space[3] = back_time[0]
+            if current_orders_num == 0:
+                if go_back:
+                    current_travel_route, current_travel_time, _, _ = TSP_route(
+                        (observe_space[0], observe_space[1]),
+                        [(observe_space[6], observe_space[7])],
+                    )
+                    observe_space[3] = 0
+                    if len(current_travel_route) and len(current_travel_time):
+                        observe_space[4] = 1
+                    else:
+                        # With no return route, keep the last known position.
+                        current_travel_route, current_travel_time = [], []
+                        observe_space[4] = 0
+                else:
+                    observe_space[4] = 0
+                    current_travel_route, current_travel_time = [], []
 
 
             drop_index = drop_index.astype(bool)
