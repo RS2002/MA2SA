@@ -1,3 +1,4 @@
+import logging
 import pickle
 from pathlib import Path
 
@@ -688,10 +689,17 @@ def single_update(observe_space, current_orders, current_orders_num, current_tra
                         [(observe_space[6], observe_space[7])],
                     )
                     observe_space[3] = 0
-                    if len(current_travel_route) and len(current_travel_time):
+                    if len(current_travel_route) != len(current_travel_time) + 1:
+                        # OSRM failures can supply a zero-time leg without geometry.
+                        logging.getLogger(__name__).warning(
+                            "No valid EMS return route. Ambulance remains at its last position."
+                        )
+                        current_travel_route, current_travel_time = [], []
+                        observe_space[4] = 0
+                    elif any(current_travel_time):
                         observe_space[4] = 1
                     else:
-                        # With no return route, keep the last known position.
+                        observe_space[0], observe_space[1] = observe_space[6], observe_space[7]
                         current_travel_route, current_travel_time = [], []
                         observe_space[4] = 0
                 else:

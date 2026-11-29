@@ -1,3 +1,5 @@
+import logging
+
 from .osrm import TSP_route
 from joblib import Parallel, delayed
 from scipy.optimize import linear_sum_assignment
@@ -101,9 +103,15 @@ def execute(observe, current_order_state, current_order_num, assignment, new_ord
         current_order_num = int(current_order_num)
 
         # 1. compute direct distance & pickup time
-        pickup_route, pickup_route_t, pickup_time, _ = TSP_route((curr_lat, curr_lon), [(plat, plon)])
+        pickup_route, _, pickup_time, _ = TSP_route((curr_lat, curr_lon), [(plat, plon)])
+        if not pickup_route or len(pickup_time) != 1:
+            logging.getLogger(__name__).warning("No valid pickup route. Ambulance request stays pending.")
+            return None, None, None, None, None, None, None
         pickup_time = pickup_time[0]
-        direct_route, direct_route_time, direct_time, direct_distance = TSP_route((plat, plon), [(dlat, dlon)])
+        direct_route, _, direct_time, direct_distance = TSP_route((plat, plon), [(dlat, dlon)])
+        if not direct_route or len(direct_time) != 1:
+            logging.getLogger(__name__).warning("No valid hospital route. Ambulance request stays pending.")
+            return None, None, None, None, None, None, None
         direct_time = direct_time[0]
 
         # 2. schedule route
@@ -112,6 +120,10 @@ def execute(observe, current_order_state, current_order_num, assignment, new_ord
             destination_points.append((current_order_state[i, 0], current_order_state[i, 1]))
         destination_points.append((dlat, dlon))
         new_route, new_route_time, new_time, _ = TSP_route((plat, plon), destination_points)
+        if (len(new_route) != len(new_route_time) + 1
+                or len(new_time) != len(destination_points)):
+            logging.getLogger(__name__).warning("No valid transport route. Ambulance request stays pending.")
+            return None, None, None, None, None, None, None
 
         # 3. update total travel time
         new_total_travel_time = np.array(new_time)
