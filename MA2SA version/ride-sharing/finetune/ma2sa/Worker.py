@@ -211,7 +211,7 @@ def img_norm(img):
     return img
 
 class Worker():
-    def __init__(self, buffer, lr=0.0001, gamma=0.99, max_step=60, num=1000, device=None, zone_table_path = "./data/Manhattan_dic.pkl", model_path = None, njobs = 24, bi_direction = True, dropout = 0.0, compression = False, pretrain_model_path = None, sigma=0.05, *, train_v=True, actor_lr=None, critic_lr=None, entropy_rate=0.05):
+    def __init__(self, buffer, lr=0.0001, gamma=0.99, max_step=60, num=1000, device=None, zone_table_path = "./data/Manhattan_dic.pkl", model_path = None, njobs = 24, bi_direction = True, dropout = 0.0, compression = False, pretrain_model_path = None, sigma=0.05, *, train_v=True, actor_lr=None, critic_lr=None, entropy_rate=0.05, actor_init="original"):
         super().__init__()
         self.buffer = buffer
 
@@ -233,7 +233,14 @@ class Worker():
             if pretrained is not None and model_direction != bi_direction:
                 raise ValueError("Full-model and pretrained checkpoints use different history encoders")
             bi_direction = model_direction
+            if "actor_gate" in model_state:
+                actor_init = "gate"
+            elif model_state.get("_extra_state", False):
+                actor_init = "zero_layernorm"
+            else:
+                actor_init = "original"
         self.bi_direction = bi_direction
+        self.actor_init = actor_init
 
         with open(zone_table_path, 'rb') as f:
             self.zone_dic = pickle.load(f)
@@ -253,8 +260,16 @@ class Worker():
         bertconfig =  BertConfig(max_position_embeddings=len(self.coordinate_lookup_lat), hidden_size=64, intermediate_size=256, num_hidden_layers=3, num_attention_heads=4, position_embedding_type="none")
         vit_config = {"bertconfig":bertconfig,"input_dim":11,"hidden_dim":64}
 
-        self.AC_training = AC_BERT(vit_config, bertconfig_actor, bertconfig_critic, state_size=7, history_order_size=5, current_order_size=5, hidden_dim=64, agent_num=1000, bi_direction=bi_direction, dropout=dropout).to(device)
-        self.AC_target = AC_BERT(vit_config, bertconfig_actor, bertconfig_critic, state_size=7, history_order_size=5, current_order_size=5, hidden_dim=64, agent_num=1000, bi_direction=bi_direction, dropout=dropout).to(device)
+        model_kwargs = dict(
+            state_size=7, history_order_size=5, current_order_size=5, hidden_dim=64,
+            agent_num=1000, bi_direction=bi_direction, dropout=dropout, actor_init=actor_init,
+        )
+        self.AC_training = AC_BERT(
+            vit_config, bertconfig_actor, bertconfig_critic, **model_kwargs
+        ).to(device)
+        self.AC_target = AC_BERT(
+            vit_config, bertconfig_actor, bertconfig_critic, **model_kwargs
+        ).to(device)
 
         self.lat_min = 40.68878421555262
         self.lat_max = 40.875967791801536
@@ -314,6 +329,7 @@ class Worker():
             state.pop(prefix + "embeddings.word_embeddings.weight", None)
             state.pop(prefix + "embeddings.position_embeddings.weight", None)
         self.AC_training.load_state_dict(state)
+        self.AC_target.use_actor_residual = self.AC_training.use_actor_residual
 
 
     def load_pretrain(self, path, state):

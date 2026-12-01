@@ -29,6 +29,11 @@ def add_dispatch_args(parser, *, evaluating=False):
     parser.add_argument("--hospital_path", type=Path, default=Path("../data/hospital.xlsx"))
     parser.add_argument("--ems_path", type=Path, default=Path("../data/EMS.xlsx"))
     parser.add_argument("--sigma", type=float, default=0.05)
+    parser.add_argument(
+        "--actor_init", choices=("original", "zero_layernorm", "gate"), default="original",
+        help=("Actor-BERT residual for a new run: original, zero its final LayerNorm, or start a "
+              "learned gate at zero. Full checkpoints restore their own residual."),
+    )
 
 
 def get_args():
@@ -175,7 +180,7 @@ def main():
         compression=args.compression, pretrain_model_path=args.pretrain_model_path,
         sigma=args.sigma, train_v=args.train_v,
         actor_lr=args.actor_lr, critic_lr=args.critic_lr,
-        entropy_rate=args.entropy_rate,
+        entropy_rate=args.entropy_rate, actor_init=args.actor_init,
     )
     reward_func = reward_func_generator(args.reward_parameter, args.order_threshold)
     output.mkdir(parents=True, exist_ok=True)
@@ -183,6 +188,7 @@ def main():
         f"MA2SA | maximum-cardinality dispatch | Gaussian sigma={args.sigma} | "
         f"row entropy rate={args.entropy_rate} | "
         f"actor noise pairs={args.n_noise_pairs} | "
+        f"actor initialization={args.actor_init if args.model_path is None else 'checkpoint'} | "
         f"train_v={args.train_v} | deterministic evaluation | "
         f"device={device} | bi_direction={worker.bi_direction} | output={output.resolve()}",
         flush=True,

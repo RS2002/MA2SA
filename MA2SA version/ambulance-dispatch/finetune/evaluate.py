@@ -42,7 +42,7 @@ def main():
         hospital_table_path=args.hospital_path, EMS_table=args.ems_path,
         model_path=args.model_path, pretrain_model_path=args.pretrain_model_path,
         njobs=args.njobs, bi_direction=args.bi_direction, dropout=args.dropout,
-        compression=args.compression, sigma=args.sigma, train_v=False,
+        compression=args.compression, sigma=args.sigma, train_v=False, actor_init=args.actor_init,
     )
     reward_func = reward_func_generator(args.reward_parameter, args.order_threshold)
     checkpoint_path = args.model_path or args.pretrain_model_path

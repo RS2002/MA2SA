@@ -61,6 +61,10 @@ def get_args():
     parser.add_argument("--actor_lr", type=float, default=1e-5)
     parser.add_argument("--critic_lr", type=float, default=1e-4)
     parser.add_argument("--critic_warmup_episodes", type=int, default=10)
+    parser.add_argument(
+        "--actor_init", choices=("original", "zero_layernorm", "gate"), default="original",
+        help="Actor-BERT initialization for a fresh run; a full checkpoint restores its own mode",
+    )
     noise_group = parser.add_mutually_exclusive_group()
     noise_group.add_argument("--n_noise_pairs", type=int,
                              help="Gaussian noise pairs per actor state (default: 1, 0: one unpaired draw)")
@@ -153,14 +157,14 @@ def main():
         compression=args.compression, pretrain_model_path=args.pretrain_model_path,
         sigma=args.sigma, train_v=args.train_v,
         actor_lr=args.actor_lr, critic_lr=args.critic_lr,
-        entropy_rate=args.entropy_rate,
+        entropy_rate=args.entropy_rate, actor_init=args.actor_init,
     )
     reward_func = reward_func_generator(args.reward_parameter, args.order_threshold)
     output.mkdir(parents=True, exist_ok=True)
     print(
         f"MA2SA | maximum-cardinality dispatch | Gaussian sigma={args.sigma} | "
         f"row entropy rate={args.entropy_rate} | "
-        f"actor noise pairs={args.n_noise_pairs} | "
+        f"actor noise pairs={args.n_noise_pairs} | actor_init={worker.actor_init} | "
         f"train_v={args.train_v} | deterministic evaluation | "
         f"device={device} | bi_direction={worker.bi_direction} | output={output.resolve()}",
         flush=True,

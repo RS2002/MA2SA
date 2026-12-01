@@ -224,6 +224,7 @@ class Worker:
         model_path=None, njobs=24, bi_direction=True, dropout=0.0,
         compression=False, pretrain_model_path=None, sigma=0.05, *,
         train_v=True, actor_lr=None, critic_lr=None, entropy_rate=0.05,
+        actor_init="original",
     ):
         self.buffer = buffer
 
@@ -245,6 +246,8 @@ class Worker:
             if pretrained is not None and model_direction != bi_direction:
                 raise ValueError("Full-model and pretrained checkpoints use different history encoders")
             bi_direction = model_direction
+            # Full checkpoints already encode the residual and its learned gate.
+            actor_init = "gate" if "actor_gate" in model_state else "original"
         self.bi_direction = bi_direction
 
         self.go_back= not compression
@@ -263,8 +266,12 @@ class Worker:
         bertconfig =  BertConfig(max_position_embeddings=len(self.coordinate_lookup_lat), hidden_size=64, intermediate_size=256, num_hidden_layers=3, num_attention_heads=4, position_embedding_type="none")
         vit_config = {"bertconfig":bertconfig,"input_dim":11,"hidden_dim":64}
 
-        self.AC_training = AC_BERT(vit_config, bertconfig_actor, bertconfig_critic, state_size=8, history_order_size=5, current_order_size=6, hidden_dim=64, agent_num=1000, bi_direction=bi_direction, dropout=dropout).to(device)
-        self.AC_target = AC_BERT(vit_config, bertconfig_actor, bertconfig_critic, state_size=8, history_order_size=5, current_order_size=6, hidden_dim=64, agent_num=1000, bi_direction=bi_direction, dropout=dropout).to(device)
+        model_options = dict(
+            state_size=8, history_order_size=5, current_order_size=6, hidden_dim=64,
+            agent_num=1000, bi_direction=bi_direction, dropout=dropout, actor_init=actor_init,
+        )
+        self.AC_training = AC_BERT(vit_config, bertconfig_actor, bertconfig_critic, **model_options).to(device)
+        self.AC_target = AC_BERT(vit_config, bertconfig_actor, bertconfig_critic, **model_options).to(device)
 
         self.lat_min = 40.50817
         self.lat_max = 40.90002

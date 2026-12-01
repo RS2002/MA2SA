@@ -36,6 +36,10 @@ def get_args():
     # A pretraining checkpoint also needs its sibling ViT_<checkpoint-name>.
     parser.add_argument("--model_path", type=Path, default=None)
     parser.add_argument("--pretrain_model_path", type=Path, default=None)
+    parser.add_argument(
+        "--actor_init", choices=("original", "zero_layernorm", "gate"), default="original",
+        help="Actor-BERT initialization for a Phase 1 checkpoint; a full checkpoint restores its own mode",
+    )
     parser.add_argument("--zone_dic_path", type=Path, default=Path("../data/Manhattan_dic.pkl"))
     parser.add_argument(
         "--demand_path",
@@ -211,6 +215,7 @@ def main():
         ),
         sigma=args.sigma,
         train_v=False,
+        actor_init=args.actor_init,
     )
     reward_func = reward_func_generator(args.reward_parameter, args.order_threshold)
     results = [evaluate_hour(worker, platform, demand, args, reward_func, hour) for hour in args.hour]

@@ -269,8 +269,10 @@ class ViT(nn.Module):
         return x_recover, x_next
 
 class AC_BERT(nn.Module):
-    def __init__(self, vit_config, bertconfig_actor, bertconfig_critic, state_size=7, history_order_size=4, current_order_size=5, hidden_dim=64, agent_num=1000, bi_direction=False, dropout=0.0):
+    def __init__(self, vit_config, bertconfig_actor, bertconfig_critic, state_size=7, history_order_size=4, current_order_size=5, hidden_dim=64, agent_num=1000, bi_direction=False, dropout=0.0, *, actor_init="original"):
         super().__init__()
+        if actor_init not in ("original", "zero_layernorm", "gate"):
+            raise ValueError(f"Unknown Actor-BERT initialization: {actor_init}")
 
         # self.ViT = ViT(**vit_config)
         # self.ViT = MLP([img_size,hidden_dim,hidden_dim],arl=True)
@@ -280,6 +282,14 @@ class AC_BERT(nn.Module):
         self.attention = self.assignment_net.attention
 
         self.bert_actor = BertModel(bertconfig_actor)
+        self.use_actor_residual = actor_init != "original"
+        self.register_parameter(
+            "actor_gate", nn.Parameter(torch.zeros(())) if actor_init == "gate" else None
+        )
+        if actor_init == "zero_layernorm":
+            final_norm = self.bert_actor.encoder.layer[-1].output.LayerNorm
+            nn.init.zeros_(final_norm.weight)
+            nn.init.zeros_(final_norm.bias)
 
         self.bert_critic1 = BertModel(bertconfig_critic)
         self.critic1 = Sequence_Classifier(class_num=1, hs=hidden_dim*2, da=hidden_dim*2, r=4)
@@ -302,6 +312,23 @@ class AC_BERT(nn.Module):
         del self.bert_critic2.embeddings.position_embeddings
 
 
+    def get_extra_state(self):
+        return self.use_actor_residual
+
+    def set_extra_state(self, state):
+        self.use_actor_residual = state
+
+    def _load_from_state_dict(
+        self, state_dict, prefix, local_metadata, strict,
+        missing_keys, unexpected_keys, error_msgs,
+    ):
+        # Older ride-sharing checkpoints have no outer residual or metadata.
+        state_dict.setdefault(prefix + "_extra_state", prefix + "actor_gate" in state_dict)
+        super()._load_from_state_dict(
+            state_dict, prefix, local_metadata, strict,
+            missing_keys, unexpected_keys, error_msgs,
+        )
+
     def pretrain(self, order, x_state, x_order, order_num=None):
         return self.assignment_net(order, x_state, x_order, order_num)
 
@@ -319,6 +346,10 @@ class AC_BERT(nn.Module):
         token_type_ids = torch.zeros(x.shape[:2], dtype=torch.long, device=x.device)
         x_emb = self.bert_actor(inputs_embeds=x, token_type_ids=token_type_ids, output_hidden_states=False)
         x_emb = x_emb.last_hidden_state
+        if self.actor_gate is not None:
+            x_emb = x + self.actor_gate * x_emb
+        elif self.use_actor_residual:
+            x_emb = x + x_emb
 
         x_emb = x_emb[:,:-img_emb.shape[1],:]
         # x_emb = x_emb[:,:-img_emb.shape[0],:]
